@@ -1,0 +1,38 @@
+:root {
+  /* Nocturnal Sleeve & Liner Notes Palette */
+  --bg-void: #090b10;
+  --bg-elevated: #111521;
+  --bg-surface: rgba(18, 22, 34, 0.84);
+  --bg-surface-solid: #151a29;
+  --border-subtle: rgba(244, 246, 251, 0.12);
+  --border-strong: rgba(244, 246, 251, 0.24);
+
+  --ink-primary: #f4f6fb;
+  --ink-secondary: #c5cde0;
+  --ink-muted: #8c96ae;
+
+  --accent-cobalt: #3b5bff;
+  --accent-periwinkle: #859bff;
+  --accent-glow: rgba(59, 91, 255, 0.26);
+
+  --status-complete: #34d399;
+  --status-partial: #fbbf24;
+  --status-error: #f87171;
+
+  /* Typography */
+  --font-display: 'Syne', system-ui, -apple-system, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --duration-press: 140ms;
+  --duration-ui: 200ms;
+  --duration-reveal: 520ms;
+
+  /* Radii & Spacing */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+}
