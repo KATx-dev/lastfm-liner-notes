@@ -4,9 +4,17 @@ import { isValidTimezone } from '../../shared/analytics/timezone.ts';
 import { LastfmProviderError } from '../providers/lastfm/types.ts';
 import type { WrappedService } from '../services/wrappedService.ts';
 
-const USERNAME_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9_-]{1,14}$/;
+const LASTFM_USERNAME_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9_-]{1,14}$/;
+const LB_USERNAME_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9._ -]{0,63}$/;
+
+function isValidSourceUsername(username: string, source: 'listenbrainz' | 'lastfm'): boolean {
+  return source === 'lastfm'
+    ? LASTFM_USERNAME_REGEX.test(username)
+    : LB_USERNAME_REGEX.test(username);
+}
 
 const wrappedQuerySchema = z.object({
+  source: z.enum(['listenbrainz', 'lastfm']).default('listenbrainz'),
   year: z.coerce
     .number()
     .int()
@@ -29,8 +37,9 @@ const wrappedQuerySchema = z.object({
 });
 
 const twinCompareSchema = z.object({
-  userA: z.string().trim().regex(USERNAME_REGEX, 'Invalid Last.fm username A'),
-  userB: z.string().trim().regex(USERNAME_REGEX, 'Invalid Last.fm username B'),
+  source: z.enum(['listenbrainz', 'lastfm']).default('listenbrainz'),
+  userA: z.string().trim().min(1).max(64),
+  userB: z.string().trim().min(1).max(64),
   year: z.coerce.number().int().min(2002).max(2030).default(new Date().getFullYear()),
 });
 
@@ -40,24 +49,15 @@ export function createApiRouter(service: WrappedService, geminiEnabled: boolean,
   api.get('/health', (c) =>
     c.json({
       ok: true,
+      defaultSource: lastfmConfigured ? 'lastfm' : 'listenbrainz',
       lastfmConfigured,
+      listenbrainzConfigured: true,
       geminiEnabled,
     }),
   );
 
   api.get('/wrapped/:username', async (c) => {
     const username = c.req.param('username')?.trim() ?? '';
-    if (!USERNAME_REGEX.test(username)) {
-      return c.json(
-        {
-          code: 'INVALID_USERNAME',
-          message: 'Last.fm usernames must be 2–15 characters (letters, numbers, hyphens, or underscores).',
-          retryable: false,
-        },
-        400,
-      );
-    }
-
     const parsed = wrappedQuerySchema.safeParse(c.req.query());
     if (!parsed.success) {
       return c.json(
@@ -70,9 +70,24 @@ export function createApiRouter(service: WrappedService, geminiEnabled: boolean,
       );
     }
 
+    if (!isValidSourceUsername(username, parsed.data.source)) {
+      return c.json(
+        {
+          code: 'INVALID_USERNAME',
+          message:
+            parsed.data.source === 'lastfm'
+              ? 'Last.fm usernames must be 2–15 characters (letters, numbers, hyphens, or underscores).'
+              : 'Enter a valid ListenBrainz username (1–64 characters).',
+          retryable: false,
+        },
+        400,
+      );
+    }
+
     try {
       const bundle = await service.generateWrapped({
         username,
+        source: parsed.data.source,
         year: parsed.data.year,
         timezone: parsed.data.timezone,
         maxPages: parsed.data.maxPages,
@@ -130,6 +145,18 @@ export function createApiRouter(service: WrappedService, geminiEnabled: boolean,
         {
           code: 'INVALID_USERNAME',
           message: parsed.error.issues[0]?.message ?? 'Enter two valid Last.fm usernames.',
+          retryable: false,
+        },
+        400,
+      );
+    }
+
+    if (!isValidSourceUsername(parsed.data.userA, parsed.data.source) ||
+        !isValidSourceUsername(parsed.data.userB, parsed.data.source)) {
+      return c.json(
+        {
+          code: 'INVALID_USERNAME',
+          message: 'Enter two valid usernames to compare.',
           retryable: false,
         },
         400,

@@ -3,6 +3,16 @@ import type { StoryNarration } from '@shared/types/story';
 import type { TwinComparison, TwinSearchResult } from '@shared/types/twin';
 import type { WrappedAnalytics } from '@shared/types/metrics';
 
+export type DataSource = 'listenbrainz' | 'lastfm';
+
+export interface HealthResponse {
+  ok: boolean;
+  defaultSource: DataSource;
+  lastfmConfigured: boolean;
+  listenbrainzConfigured: boolean;
+  geminiEnabled: boolean;
+}
+
 export interface WrappedBundleResponse {
   analytics: WrappedAnalytics;
   narration: StoryNarration;
@@ -56,8 +66,14 @@ async function parseOrThrow<T>(res: Response): Promise<T> {
   return body as T;
 }
 
+export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
+  const res = await fetch('/api/health', { signal });
+  return parseOrThrow<HealthResponse>(res);
+}
+
 export async function fetchWrappedBundle(params: {
   username: string;
+  source: DataSource;
   year: number;
   timezone: string;
   maxPages?: number;
@@ -66,6 +82,7 @@ export async function fetchWrappedBundle(params: {
   signal?: AbortSignal;
 }): Promise<WrappedBundleResponse> {
   const qs = new URLSearchParams({
+    source: params.source,
     year: String(params.year),
     timezone: params.timezone,
     ai: params.ai === false ? 'false' : 'true',
@@ -90,12 +107,14 @@ export async function fetchTwinCheckByToken(
 export async function compareTwinUsers(params: {
   userA: string;
   userB: string;
+  source: DataSource;
   year: number;
   signal?: AbortSignal;
 }): Promise<TwinComparison> {
   const qs = new URLSearchParams({
     userA: params.userA.trim(),
     userB: params.userB.trim(),
+    source: params.source,
     year: String(params.year),
   });
   const res = await fetch(`/api/twin/compare?${qs.toString()}`, { signal: params.signal });

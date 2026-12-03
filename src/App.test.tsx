@@ -16,13 +16,31 @@ describe('UI components', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText(/Public Last\.fm username/i), {
+    fireEvent.change(screen.getByLabelText(/ListenBrainz username/i), {
       target: { value: 'invalid user!!' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Open Wrapped Story/i }));
 
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert')).toHaveTextContent(/valid public Last\.fm username/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(/valid ListenBrainz username/i);
+  });
+
+  it('shows the 3-step Last.fm to ListenBrainz import instructions', () => {
+    render(
+      <UsernameEntry
+        initialYear={2025}
+        initialTimezone="UTC"
+        loading={false}
+        onSubmit={vi.fn()}
+        onOpenTokenCheck={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/Import your Last\.fm history free in 3 steps/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /ListenBrainz Last\.fm Importer/i })).toHaveAttribute(
+      'href',
+      'https://listenbrainz.org/settings/import/',
+    );
   });
 
   it('renders a monogram fallback when artwork URL is missing', () => {

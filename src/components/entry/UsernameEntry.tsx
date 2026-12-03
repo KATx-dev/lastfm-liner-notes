@@ -1,14 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Disc3, Sparkles, SlidersHorizontal, Link2, Clock } from 'lucide-react';
+import { Disc3, Sparkles, SlidersHorizontal, Link2, Clock, ExternalLink } from 'lucide-react';
+import type { DataSource } from '@/api/client';
 
 export interface UsernameEntryProps {
   initialUsername?: string;
+  initialSource?: DataSource;
+  lastfmConfigured?: boolean;
   initialYear: number;
   initialTimezone: string;
   loading: boolean;
   errorMessage?: string | null;
   onSubmit: (params: {
     username: string;
+    source: DataSource;
     year: number;
     timezone: string;
     maxPages: number;
@@ -33,6 +37,8 @@ const COMMON_TIMEZONES = [
 
 export function UsernameEntry({
   initialUsername = '',
+  initialSource = 'listenbrainz',
+  lastfmConfigured = false,
   initialYear,
   initialTimezone,
   loading,
@@ -40,6 +46,7 @@ export function UsernameEntry({
   onSubmit,
   onOpenTokenCheck,
 }: UsernameEntryProps) {
+  const [source, setSource] = useState<DataSource>(initialSource);
   const [username, setUsername] = useState(initialUsername);
   const [year, setYear] = useState(initialYear);
   const [timezone, setTimezone] = useState(initialTimezone);
@@ -49,6 +56,10 @@ export function UsernameEntry({
   const [tokenInput, setTokenInput] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+  useEffect(() => {
+    setSource(initialSource);
+  }, [initialSource]);
 
   useEffect(() => {
     if (!loading) {
@@ -68,17 +79,26 @@ export function UsernameEntry({
     ? COMMON_TIMEZONES
     : [initialTimezone, ...COMMON_TIMEZONES];
 
+  const perPageSize = source === 'listenbrainz' ? 1000 : 200;
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = username.trim();
-    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,14}$/.test(trimmed)) {
+    const valid =
+      source === 'lastfm'
+        ? /^[a-zA-Z0-9][a-zA-Z0-9_-]{1,14}$/.test(trimmed)
+        : /^[a-zA-Z0-9][a-zA-Z0-9._ -]{0,63}$/.test(trimmed);
+
+    if (!valid) {
       setValidationError(
-        'Enter a valid public Last.fm username (2–15 characters: letters, numbers, hyphens, or underscores).',
+        source === 'lastfm'
+          ? 'Enter a valid public Last.fm username (2–15 characters: letters, numbers, hyphens, or underscores).'
+          : 'Enter a valid ListenBrainz username (1–64 characters).',
       );
       return;
     }
     setValidationError(null);
-    onSubmit({ username: trimmed, year, timezone, maxPages, useAi });
+    onSubmit({ username: trimmed, source, year, timezone, maxPages, useAi });
   };
 
   const handleTokenSubmit = (e: FormEvent) => {
@@ -110,7 +130,7 @@ export function UsernameEntry({
             <Disc3 size={18} />
           </span>
           <span style={{ fontSize: '0.85rem', color: 'var(--ink-secondary)', fontWeight: 600 }}>
-            Last.fm Public Liner Notes
+            Last.fm Liner Notes
           </span>
         </div>
 
@@ -118,21 +138,99 @@ export function UsernameEntry({
           Your listening year, pressed to record.
         </h1>
         <p className="entry-subtitle">
-          Enter any public Last.fm username. No password or account login required—every statistic
-          is computed deterministically from timestamped scrobbles.
+          Every statistic, timeline, and Listening Twin match is calculated deterministically from
+          your full timestamped scrobble history.
         </p>
+
+        {lastfmConfigured && (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 14 }}>
+            <button
+              type="button"
+              className={`btn ${source === 'listenbrainz' ? 'btn-primary' : ''}`}
+              style={{ minHeight: 38, fontSize: '0.84rem' }}
+              onClick={() => setSource('listenbrainz')}
+              disabled={loading}
+            >
+              ListenBrainz (Free)
+            </button>
+            <button
+              type="button"
+              className={`btn ${source === 'lastfm' ? 'btn-primary' : ''}`}
+              style={{ minHeight: 38, fontSize: '0.84rem' }}
+              onClick={() => setSource('lastfm')}
+              disabled={loading}
+            >
+              Last.fm Direct
+            </button>
+          </div>
+        )}
+
+        {source === 'listenbrainz' && (
+          <div
+            className="sleeve-card"
+            style={{
+              marginBottom: 16,
+              display: 'grid',
+              gap: 8,
+              borderColor: 'rgba(133, 155, 255, 0.3)',
+              fontSize: '0.84rem',
+            }}
+          >
+            <div style={{ fontWeight: 700, color: 'var(--accent-periwinkle)' }}>
+              Import your Last.fm history free in 3 steps
+            </div>
+            <ol style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, color: 'var(--ink-secondary)' }}>
+              <li>
+                Create a free{' '}
+                <a
+                  href="https://listenbrainz.org/login/"
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ color: 'var(--ink-primary)', textDecoration: 'underline' }}
+                >
+                  ListenBrainz account <ExternalLink size={12} style={{ verticalAlign: 'middle' }} />
+                </a>{' '}
+                (via MusicBrainz).
+              </li>
+              <li>
+                In{' '}
+                <a
+                  href="https://www.last.fm/settings/privacy"
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ color: 'var(--ink-primary)', textDecoration: 'underline' }}
+                >
+                  Last.fm Privacy Settings <ExternalLink size={12} style={{ verticalAlign: 'middle' }} />
+                </a>
+                , ensure <em>&ldquo;Hide recent listening information&rdquo;</em> is unchecked.
+              </li>
+              <li>
+                Open the{' '}
+                <a
+                  href="https://listenbrainz.org/settings/import/"
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ color: 'var(--ink-primary)', textDecoration: 'underline' }}
+                >
+                  ListenBrainz Last.fm Importer <ExternalLink size={12} style={{ verticalAlign: 'middle' }} />
+                </a>
+                , import your Last.fm scrobbles, then enter your <strong>ListenBrainz username</strong> below.
+              </li>
+            </ol>
+          </div>
+        )}
 
         <form className="form-grid" onSubmit={handleSubmit} noValidate>
           <div>
             <label htmlFor="lastfm-username" className="field-label">
-              Public Last.fm username
+              {source === 'lastfm' ? 'Public Last.fm username' : 'ListenBrainz username'}
             </label>
             <input
               id="lastfm-username"
               name="username"
               type="text"
               autoComplete="username"
-              placeholder="e.g. rj"
+              placeholder={source === 'lastfm' ? 'e.g. rj' : 'Your ListenBrainz username'}
               className="field-input"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -201,7 +299,7 @@ export function UsernameEntry({
             <div className="sleeve-card" style={{ display: 'grid', gap: 12 }}>
               <div>
                 <label htmlFor="max-pages-select" className="field-label">
-                  Pagination depth (200 scrobbles per page)
+                  Pagination depth ({perPageSize.toLocaleString('en-US')} items per page)
                 </label>
                 <select
                   id="max-pages-select"
@@ -210,9 +308,15 @@ export function UsernameEntry({
                   onChange={(e) => setMaxPages(Number(e.target.value))}
                   disabled={loading}
                 >
-                  <option value={100}>Faster scan — up to 100 pages (20,000 scrobbles)</option>
-                  <option value={250}>Full-year default — up to 250 pages (50,000 scrobbles)</option>
-                  <option value={500}>Ultra archive — up to 500 pages (100,000 scrobbles)</option>
+                  <option value={100}>
+                    Faster scan — up to 100 pages ({(100 * perPageSize).toLocaleString('en-US')} listens)
+                  </option>
+                  <option value={250}>
+                    Full-year default — up to 250 pages ({(250 * perPageSize).toLocaleString('en-US')} listens)
+                  </option>
+                  <option value={500}>
+                    Ultra archive — up to 500 pages ({(500 * perPageSize).toLocaleString('en-US')} listens)
+                  </option>
                 </select>
                 <p className="field-hint">
                   If your year exceeds this cap, your recap is clearly labelled partial rather than
@@ -236,13 +340,13 @@ export function UsernameEntry({
           )}
 
           <button type="submit" className="btn btn-primary" disabled={loading}>
-            {loading ? 'Fetching full scrobble list…' : 'Open Wrapped Story'}
+            {loading ? 'Fetching full listening history…' : 'Open Wrapped Story'}
           </button>
 
           {!loading && (
             <p className="field-hint" style={{ marginTop: 0 }}>
-              Every slide is computed from your full timestamped scrobble history (up to{' '}
-              {(maxPages * 200).toLocaleString('en-US')} scrobbles). Please plan to wait about{' '}
+              Every slide is computed from your full timestamped listening history (up to{' '}
+              {(maxPages * perPageSize).toLocaleString('en-US')} listens). Please plan to wait about{' '}
               <strong>60 seconds</strong> once you start.
             </p>
           )}
@@ -265,8 +369,8 @@ export function UsernameEntry({
               </span>
             </div>
             <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-              Fetching your full Last.fm scrobble list page by page (up to {maxPages} pages /{' '}
-              {(maxPages * 200).toLocaleString('en-US')} scrobbles) while respecting Last.fm rate
+              Fetching your full listening list page by page (up to {maxPages} pages /{' '}
+              {(maxPages * perPageSize).toLocaleString('en-US')} listens) while respecting API rate
               limits. Keep this tab open until your story opens.
             </p>
           </div>

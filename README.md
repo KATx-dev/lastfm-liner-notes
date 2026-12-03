@@ -4,9 +4,8 @@ An animated, mobile-first Last.fm Wrapped story with deterministic TypeScript an
 
 ## Setup
 
-1. Copy `.env.example` to `.env` and fill in your server-side keys:
-   - `LASTFM_API_KEY` (required for live Last.fm profile lookups)
-   - `GEMINI_API_KEY` (optional; falls back cleanly to deterministic templates when omitted)
+ListenBrainz keyless public lookups work **out of the box with no Last.fm API key required**:
+1. Copy `.env.example` to `.env` (optionally add `GEMINI_API_KEY` for AI liner notes; deterministic templates run automatically if omitted, and `LASTFM_API_KEY` is optional if you have Last.fm Pro).
 2. Install and run in development:
    ```bash
    npm install
@@ -14,6 +13,13 @@ An animated, mobile-first Last.fm Wrapped story with deterministic TypeScript an
    ```
    - Web client: `http://localhost:5173`
    - API server: `http://localhost:8787`
+
+## How Listeners Import Their Last.fm History (Free)
+
+Because Last.fm now requires Last.fm Pro to create new developer API keys, users can import their Last.fm listening history into **ListenBrainz** for free and run their Wrapped using their ListenBrainz username:
+1. Create a free ListenBrainz account at `https://listenbrainz.org/login/`.
+2. In Last.fm **Settings → Privacy**, uncheck *"Hide recent listening information"*.
+3. Open `https://listenbrainz.org/settings/import/` to import your Last.fm scrobbles, then enter your **ListenBrainz username** in the app.
 
 ## Default Pagination Explained
 

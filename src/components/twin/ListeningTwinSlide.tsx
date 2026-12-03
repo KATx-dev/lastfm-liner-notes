@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { Copy, Check, RefreshCw, UserPlus } from 'lucide-react';
 import type { TwinComparison, TwinSearchResult } from '@shared/types/twin';
-import { compareTwinUsers, fetchTwinCheckByToken } from '@/api/client';
+import { compareTwinUsers, fetchTwinCheckByToken, type DataSource } from '@/api/client';
 import { TwinBreakdownCard } from './TwinBreakdownCard';
 
 export interface ListeningTwinSlideProps {
   username: string;
+  source: DataSource;
   year: number;
   initialTwin: TwinSearchResult;
   onTwinUpdated: (twin: TwinSearchResult) => void;
@@ -13,6 +14,7 @@ export interface ListeningTwinSlideProps {
 
 export function ListeningTwinSlide({
   username,
+  source,
   year,
   initialTwin,
   onTwinUpdated,
@@ -61,7 +63,7 @@ export function ListeningTwinSlide({
     setFriendLoading(true);
     setErrorMsg(null);
     try {
-      const result = await compareTwinUsers({ userA: username, userB: target, year });
+      const result = await compareTwinUsers({ userA: username, userB: target, source, year });
       setFriendComparison(result);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Could not compare that profile.');

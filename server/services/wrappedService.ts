@@ -50,40 +50,64 @@ async function mapWithBoundedConcurrency<T, R>(
   return results;
 }
 
+export type DataSource = 'listenbrainz' | 'lastfm';
+
+export interface WrappedServiceProviders {
+  listenbrainz: LastfmProvider;
+  lastfm?: LastfmProvider;
+}
+
 export class WrappedService {
-  private readonly lastfm: LastfmProvider;
+  private readonly providers: WrappedServiceProviders;
   private readonly store: WrappedTwinStore;
   private readonly narrator: GeminiStoryNarrator;
   private readonly defaultMaxPages: number;
 
   constructor(params: {
-    lastfm: LastfmProvider;
+    providers: WrappedServiceProviders;
     store: WrappedTwinStore;
     narrator: GeminiStoryNarrator;
     defaultMaxPages: number;
   }) {
-    this.lastfm = params.lastfm;
+    this.providers = params.providers;
     this.store = params.store;
     this.narrator = params.narrator;
     this.defaultMaxPages = params.defaultMaxPages;
+  }
+
+  private resolveProvider(source: DataSource): LastfmProvider {
+    if (source === 'lastfm') {
+      if (!this.providers.lastfm) {
+        throw new LastfmProviderError(
+          'INVALID_API_KEY',
+          'Direct Last.fm lookup requires a server LASTFM_API_KEY (Last.fm Pro). Use ListenBrainz mode instead.',
+          false,
+          400,
+        );
+      }
+      return this.providers.lastfm;
+    }
+    return this.providers.listenbrainz;
   }
 
   async generateWrapped(params: {
     username: string;
     year: number;
     timezone: string;
+    source?: DataSource;
     maxPages?: number;
     refresh?: boolean;
     useAi?: boolean;
   }): Promise<WrappedBundleResponse> {
     const cleanUser = params.username.trim();
+    const provider = this.resolveProvider(params.source ?? 'listenbrainz');
     const effectiveMaxPages = Math.max(1, Math.min(500, params.maxPages ?? this.defaultMaxPages));
     const bounds = getCalendarYearUtcBounds(params.year, params.timezone);
 
     const [{ profile, cacheHit: infoCache }, { result: ingestion, cacheHit: tracksCache }] =
       await Promise.all([
-        this.lastfm.getUserInfo(cleanUser),
-        this.lastfm.getRecentTracksWindow({
+        provider.getUserInfo(cleanUser),
+        provider.getRecentTracksWindow({
           username: cleanUser,
           fromUnix: bounds.fromUnix,
           toUnix: bounds.toUnix,
@@ -93,7 +117,7 @@ export class WrappedService {
         }),
       ]);
 
-    const albumImages = await this.lastfm
+    const albumImages = await provider
       .getUserTopAlbumsImages(profile.username, '12month', 60)
       .catch(() => ({}));
 
@@ -115,8 +139,8 @@ export class WrappedService {
 
     const artistTags: ArtistTagInput[] = await mapWithBoundedConcurrency(
       topArtistCandidates,
-      3,
-      (artist) => this.lastfm.getArtistTopTags(artist.name, artist.mbid),
+      2,
+      (artist) => provider.getArtistTopTags(artist.name, artist.mbid),
     );
 
     const nowMs = Date.now();
@@ -185,11 +209,14 @@ export class WrappedService {
     userA: string;
     userB: string;
     year: number;
+    source?: DataSource;
   }): Promise<TwinComparison> {
     const cleanA = params.userA.trim();
     const cleanB = params.userB.trim();
+    const source = params.source ?? 'listenbrainz';
+    const provider = this.resolveProvider(source);
     if (cleanA.toLowerCase() === cleanB.toLowerCase()) {
-      throw new LastfmProviderError('INVALID_USERNAME', 'Enter two different Last.fm usernames to compare.', false, 400);
+      throw new LastfmProviderError('INVALID_USERNAME', 'Enter two different usernames to compare.', false, 400);
     }
 
     const [savedA, savedB] = await Promise.all([
@@ -216,9 +243,9 @@ export class WrappedService {
       }
 
       const [{ profile }, topArtists, topTracks] = await Promise.all([
-        this.lastfm.getUserInfo(username),
-        this.lastfm.getUserTopArtists(username, '12month', 100),
-        this.lastfm.getUserTopTracks(username, '12month', 100),
+        provider.getUserInfo(username),
+        provider.getUserTopArtists(username, '12month', 100),
+        provider.getUserTopTracks(username, '12month', 100),
       ]);
 
       const sampleScrobbles = topArtists.reduce((sum, a) => sum + a.playcount, 0);
@@ -231,7 +258,7 @@ export class WrappedService {
           topArtists,
           topTracks,
         },
-        sourceLabel: 'Last.fm 12-month top lists (top 100)',
+        sourceLabel: source === 'listenbrainz' ? 'ListenBrainz yearly stats' : 'Last.fm 12-month top lists',
       };
     };
 

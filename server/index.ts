@@ -6,6 +6,7 @@ import { Hono } from 'hono';
 import { loadConfig } from './config/env.ts';
 import { WrappedTwinStore } from './db/wrappedStore.ts';
 import { HttpLastfmClient } from './providers/lastfm/client.ts';
+import { ListenBrainzClient } from './providers/listenbrainz/client.ts';
 import { createApiRouter } from './routes/api.ts';
 import { GeminiStoryNarrator } from './services/geminiNarrator.ts';
 import { WrappedService } from './services/wrappedService.ts';
@@ -16,15 +17,21 @@ async function bootstrap() {
   const store = new WrappedTwinStore(config.dbPath, config.earlyTesterThreshold);
   await store.init();
 
-  const lastfm = new HttpLastfmClient({
-    apiKey: config.lastfmApiKey,
+  const listenbrainz = new ListenBrainzClient({
     userAgent: config.lastfmUserAgent,
   });
+
+  const lastfm = config.lastfmApiKey
+    ? new HttpLastfmClient({
+        apiKey: config.lastfmApiKey,
+        userAgent: config.lastfmUserAgent,
+      })
+    : undefined;
 
   const narrator = new GeminiStoryNarrator(config.geminiApiKey, config.geminiModel);
 
   const service = new WrappedService({
-    lastfm,
+    providers: { listenbrainz, lastfm },
     store,
     narrator,
     defaultMaxPages: config.defaultMaxPages,
@@ -53,9 +60,10 @@ async function bootstrap() {
       port: config.port,
     },
     (info) => {
-      console.log(`Last.fm Wrapped server listening on http://localhost:${info.port}`);
+      console.log(`Last.fm Liner Notes server listening on http://localhost:${info.port}`);
+      console.info('ListenBrainz keyless public lookup: active');
       if (!config.lastfmApiKey) {
-        console.warn('Warning: LASTFM_API_KEY is not set in environment.');
+        console.info('Info: LASTFM_API_KEY not set — users can import Last.fm to ListenBrainz (free) and enter their ListenBrainz username.');
       }
       if (!config.geminiApiKey) {
         console.info('Info: GEMINI_API_KEY not set — deterministic storytelling fallback active.');

@@ -6,7 +6,7 @@ import {
   Info,
   RefreshCw,
 } from 'lucide-react';
-import type { WrappedBundleResponse } from '@/api/client';
+import type { DataSource, WrappedBundleResponse } from '@/api/client';
 import type { SlideId } from '@shared/types/story';
 import type { TwinSearchResult } from '@shared/types/twin';
 import { DataCoverageNotice } from '../feedback/DataCoverageNotice';
@@ -43,6 +43,7 @@ const SLIDE_LABELS: Record<SlideId, string> = {
 
 export interface WrappedStoryProps {
   bundle: WrappedBundleResponse;
+  source: DataSource;
   refreshing: boolean;
   onRefresh: () => void;
   onLoadDeeperHistory?: () => void;
@@ -51,6 +52,7 @@ export interface WrappedStoryProps {
 
 export function WrappedStory({
   bundle,
+  source,
   refreshing,
   onRefresh,
   onLoadDeeperHistory,
@@ -433,6 +435,7 @@ export function WrappedStory({
                   <div className="slide-reveal-block slide-reveal-delay-1">
                     <ListeningTwinSlide
                       username={profile.username}
+                      source={source}
                       year={year}
                       initialTwin={twinState}
                       onTwinUpdated={setTwinState}

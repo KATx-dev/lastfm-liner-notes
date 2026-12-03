@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ClientApiError,
+  fetchHealth,
   fetchTwinCheckByToken,
   fetchWrappedBundle,
+  type DataSource,
   type TwinCheckResponse,
   type WrappedBundleResponse,
 } from './api/client';
@@ -30,8 +32,11 @@ export function App() {
 
   const [bundle, setBundle] = useState<WrappedBundleResponse | null>(null);
   const [twinCheck, setTwinCheck] = useState<TwinCheckResponse | null>(null);
+  const [defaultSource, setDefaultSource] = useState<DataSource>('listenbrainz');
+  const [lastfmConfigured, setLastfmConfigured] = useState(false);
   const [lastQuery, setLastQuery] = useState<{
     username: string;
+    source: DataSource;
     year: number;
     timezone: string;
     maxPages: number;
@@ -42,6 +47,19 @@ export function App() {
 
   const abortRef = useRef<AbortController | null>(null);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchHealth(controller.signal)
+      .then((h) => {
+        setLastfmConfigured(h.lastfmConfigured);
+        setDefaultSource(h.defaultSource);
+      })
+      .catch(() => {
+        // Default to ListenBrainz if health check is unavailable
+      });
+    return () => controller.abort();
+  }, []);
+
   const startAbortable = (): AbortController => {
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -51,6 +69,7 @@ export function App() {
 
   const handleLoadWrapped = async (params: {
     username: string;
+    source: DataSource;
     year: number;
     timezone: string;
     maxPages: number;
@@ -137,6 +156,7 @@ export function App() {
         onOpenFullWrapped={(username, year, timezone) =>
           void handleLoadWrapped({
             username,
+            source: lastQuery?.source ?? defaultSource,
             year,
             timezone,
             maxPages: 250,
@@ -152,6 +172,7 @@ export function App() {
     return (
       <WrappedStory
         bundle={bundle}
+        source={lastQuery?.source ?? defaultSource}
         refreshing={loading}
         onRefresh={() => {
           if (lastQuery) {
@@ -177,6 +198,8 @@ export function App() {
   return (
     <UsernameEntry
       initialUsername={lastQuery?.username}
+      initialSource={lastQuery?.source ?? defaultSource}
+      lastfmConfigured={lastfmConfigured}
       initialYear={lastQuery?.year ?? defaultYear}
       initialTimezone={lastQuery?.timezone ?? defaultTz}
       loading={loading}
