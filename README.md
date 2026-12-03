@@ -36,6 +36,16 @@ Because `tasteometer.compare` is deprecated by Last.fm, this app persists normal
   - **Listeners > #30** see a *"unique so far"* notice while we keep searching, also with their personal check-back link.
 - Revisiting the personal link re-queries the latest database pool automatically.
 
+## Deploy to Vercel
+
+This repo includes [vercel.json](vercel.json) and [api/index.ts](api/index.ts) for Vercel deployment:
+1. Push your branch to GitHub (`git push -u origin main`).
+2. Import `KATx-dev/lastfm-liner-notes` in Vercel (`vercel.com/new`) or run `npx vercel --prod`.
+3. Add optional Environment Variables in Vercel Project Settings:
+   - `GEMINI_API_KEY` (for Gemini AI narration; falls back to deterministic templates if omitted)
+   - `LASTFM_API_KEY` (only if you have Last.fm Pro; ListenBrainz keyless mode works without it)
+4. **Database note on Vercel:** Serverless `/tmp/wrapped.sqlite` is ephemeral across cold starts. For permanent multi-user Listening Twin persistence in production on Vercel, connect a hosted Postgres database (such as Supabase).
+
 ## Verification
 
 ```bash
