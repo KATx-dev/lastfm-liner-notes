@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
 import type { ArtistStat, CoverageStatus, TrackStat } from '../../shared/types/domain.ts';
@@ -58,9 +59,10 @@ export class WrappedTwinStore {
     if (this.initPromise) return this.initPromise;
 
     this.initPromise = (async () => {
-      const wasmDir = path.resolve(process.cwd(), 'node_modules/sql.js/dist');
+      const require = createRequire(import.meta.url);
+      const wasmPath = require.resolve('sql.js/dist/sql-wasm.wasm');
       this.sql = await initSqlJs({
-        locateFile: (file) => path.join(wasmDir, file),
+        locateFile: () => wasmPath,
       });
 
       let fileBytes: Uint8Array | undefined;
